@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Admin | FAR Noventra Group</title>
+<link rel="icon" href="/assets/img/favicon-32.png">
+<link rel="stylesheet" href="/assets/css/style.css">
+<style>
+body{background:var(--light)}
+.bar{background:var(--navy);color:#fff;padding:14px 0;position:sticky;top:0;z-index:50}
+.bar .wrap{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:20px 0}
+.tabs button{font:inherit;font-weight:700;font-size:.85rem;padding:10px 14px;border:1px solid var(--line);background:#fff;cursor:pointer;border-radius:2px}
+.tabs button[aria-pressed=true]{background:var(--navy);color:#fff}
+.item{background:#fff;border:1px solid var(--line);padding:18px;margin-bottom:14px}
+.item .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.sm{padding:7px 12px;font-size:.8rem}
+.msg{padding:12px 16px;margin:14px 0;border-left:3px solid var(--gold);background:#FFF9E8;font-size:.92rem}
+.msg.err{border-color:#B42318;background:#FEECEB;color:#7A1A12}
+.msg.ok{border-color:#2E7D32;background:#EAF5EA;color:#1B4D1E}
+.hidden{display:none}
+.fr{margin-bottom:12px}
+.k{font-size:.72rem;color:var(--grey);font-weight:700;letter-spacing:.04em}
+</style></head>
+<body>
+<div id="login" class="wrap" style="max-width:420px;padding-top:70px">
+  <div class="form-box"><h2>Admin Login</h2>
+  <div id="cfgmsg" class="msg err hidden"></div>
+  <form class="f" id="lf"><div class="fr"><label for="em">Email</label><input id="em" type="email" required autocomplete="username"></div>
+  <div class="fr"><label for="pw">Password</label><input id="pw" type="password" required autocomplete="current-password"></div>
+  <div id="lerr" class="msg err hidden"></div><button class="btn" type="submit">Log in</button></form></div>
+</div>
+
+<div id="app" class="hidden">
+  <div class="bar"><div class="wrap"><strong>FAR Noventra Admin</strong><span><button class="btn sm" id="save">Save &amp; Publish</button> <button class="btn ghost sm" id="out">Log out</button></span></div></div>
+  <div class="wrap">
+    <div id="status" class="msg hidden" role="status"></div>
+    <div class="tabs" id="tabs"></div>
+    <div id="panel"></div>
+  </div>
+</div>
+
+<script src="/assets/js/supabase-config.js"></script>
+<script type="module">
+const $ = s => document.querySelector(s);
+const cfg = window.SUPABASE_CONFIG || {};
+const show = (el, t, cls) => { el.textContent = t; el.className = 'msg ' + (cls || '') ; };
+if (!cfg.url || !cfg.anonKey) {
+  const m = $('#cfgmsg'); m.textContent = 'Supabase is not configured yet. Paste your Project URL and anon key into assets/js/supabase-config.js (see README), then redeploy.'; m.classList.remove('hidden');
+  $('#lf').classList.add('hidden');
+} else {
+  const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/+esm");
+  const sb = createClient(cfg.url, cfg.anonKey);
+  let data = null, tab = 'texts';
+
+  $('#lf').addEventListener('submit', async e => {
+    e.preventDefault();
+    const { error } = await sb.auth.signInWithPassword({ email: $('#em').value.trim(), password: $('#pw').value });
+    if (error) show($('#lerr'), 'Login failed. Check your email and password.', 'err'); else $('#lerr').classList.add('hidden');
+  });
+  $('#out').onclick = () => sb.auth.signOut();
+  let started = false;
+  sb.auth.onAuthStateChange(async (_ev, session) => {
+    const u = session && session.user;
+    $('#login').classList.toggle('hidden', !!u); $('#app').classList.toggle('hidden', !u);
+    if (u && !started) { started = true; await start(); } if (!u) started = false;
+  });
+
+  async function start() {
+    const def = await (await fetch('/assets/data/defaults.json')).json();
+    let remote = null;
+    try { const r = await sb.from('site_content').select('json').eq('id', 'main').maybeSingle(); if (r.data && r.data.json) remote = r.data.json; } catch (e) { }
+    data = remote ? Object.assign({}, def, remote, { texts: Object.assign({}, def.texts, remote.texts || {}) }) : def;
+    data._defTexts = def.texts;
+    renderTabs(); renderPanel();
+  }
+
+  const TABS = [['texts', 'Page Texts'], ['ventures', 'Ventures'], ['news', 'News'], ['areas', 'Business Areas'], ['contact', 'Contact & Social']];
+  function renderTabs() {
+    const t = $('#tabs'); t.innerHTML = '';
+    TABS.forEach(([k, l]) => { const b = document.createElement('button'); b.textContent = l; b.setAttribute('aria-pressed', k === tab); b.onclick = () => { tab = k; renderTabs(); renderPanel(); }; t.appendChild(b); });
+  }
+
+  // ---- DOM helpers
+  function field(label, value, onch, opts = {}) {
+    const w = document.createElement('div'); w.className = 'fr';
+    const l = document.createElement('label'); l.textContent = label; w.appendChild(l);
+    let i;
+    if (opts.type === 'check') { i = document.createElement('input'); i.type = 'checkbox'; i.checked = !!value; i.style.width = 'auto'; i.onchange = () => onch(i.checked); l.prepend(i, ' '); return w; }
+    i = document.createElement(opts.area ? 'textarea' : 'input');
+    if (!opts.area) i.type = opts.type || 'text';
+    i.value = value == null ? '' : value; if (opts.area) i.style.minHeight = (opts.h || 90) + 'px';
+    i.oninput = () => onch(i.value); w.appendChild(i); return w;
+  }
+  const slugify = s => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const btn = (t, f, cls = 'btn outline sm') => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = t; b.onclick = f; return b; };
+
+  function listEditor(name, fields, blank, titleKey) {
+    const panel = $('#panel'); const keep = panel.querySelector(':scope > .msg'); panel.innerHTML = ''; if (keep) panel.appendChild(keep);
+    const arr = data[name];
+    arr.forEach((it, i) => {
+      const box = document.createElement('div'); box.className = 'item';
+      const h = document.createElement('strong'); h.textContent = (it[titleKey] || '(untitled)'); box.appendChild(h);
+      fields.forEach(f => {
+        const isArr = f.lines;
+        box.appendChild(field(f.label, isArr ? (it[f.key] || []).join('\n') : it[f.key],
+          v => { it[f.key] = isArr ? v.split('\n').map(x => x.trim()).filter(Boolean) : v; if (f.key === titleKey) h.textContent = v || '(untitled)'; },
+          { area: f.area || isArr, type: f.type, h: f.h }));
+      });
+      const row = document.createElement('div'); row.className = 'row';
+      row.append(btn('↑ Up', () => { if (i > 0) { [arr[i - 1], arr[i]] = [arr[i], arr[i - 1]]; listEditor(name, fields, blank, titleKey); } }),
+        btn('↓ Down', () => { if (i < arr.length - 1) { [arr[i + 1], arr[i]] = [arr[i], arr[i + 1]]; listEditor(name, fields, blank, titleKey); } }),
+        btn('Delete', () => { if (confirm('Delete this item?')) { arr.splice(i, 1); listEditor(name, fields, blank, titleKey); } }));
+      box.appendChild(row); panel.appendChild(box);
+    });
+    panel.appendChild(btn('+ Add new', () => { arr.unshift(JSON.parse(JSON.stringify(blank))); listEditor(name, fields, blank, titleKey); }, 'btn'));
+  }
+
+  function renderPanel() {
+    const p = $('#panel'); p.innerHTML = '';
+    if (tab === 'texts') {
+      const n = document.createElement('p'); n.className = 'msg'; n.textContent = 'Edit the main page texts. Leave a field equal to the original to keep the default.'; p.appendChild(n);
+      Object.keys(data._defTexts).forEach(k => {
+        const w = field(k, data.texts[k], v => { data.texts[k] = v; }, { area: true, h: 70 }); p.appendChild(w);
+      });
+    } else if (tab === 'ventures') {
+      p.innerHTML = '<p class="msg">Describe each venture according to its real relationship with the Group. Logo = a public image URL (https). Website = full URL (https).</p>';
+      listEditor('ventures', [
+        { key: 'name', label: 'Name' }, { key: 'acronym', label: 'Acronym' }, { key: 'slug', label: 'URL slug (letters, numbers, hyphens)' },
+        { key: 'category', label: 'Category' }, { key: 'short', label: 'Short description', area: true },
+        { key: 'overview', label: 'Detailed overview (one paragraph per line)', lines: true, h: 130 },
+        { key: 'relationship', label: 'Relationship to the Group', area: true }, { key: 'website', label: 'Website URL', type: 'url' }, { key: 'logo', label: 'Logo image URL', type: 'url' }
+      ], { slug: '', acronym: '', name: 'New venture', category: '', short: '', overview: [], relationship: 'Initiative associated with FAR Noventra Group. Formal structure to be confirmed by the Group.', website: '', logo: '' }, 'name');
+    } else if (tab === 'news') {
+      listEditor('news', [
+        { key: 'title', label: 'Title' }, { key: 'slug', label: 'URL slug' },
+        { key: 'category', label: 'Category (e.g. Corporate Announcements, Venture Updates, Events, Articles & Insights, Press Releases)' },
+        { key: 'date', label: 'Date', type: 'date' }, { key: 'excerpt', label: 'Excerpt', area: true },
+        { key: 'body', label: 'Body (one paragraph per line)', lines: true, h: 140 }, { key: 'demo', label: 'Mark as demo content', type: 'check' }
+      ], { slug: '', title: 'New article', category: 'Corporate Announcements', date: new Date().toISOString().slice(0, 10), excerpt: '', body: [], demo: false }, 'title');
+    } else if (tab === 'areas') {
+      listEditor('areas', [{ key: 'title', label: 'Title' }, { key: 'slug', label: 'Slug' }, { key: 'text', label: 'Description', area: true }], { slug: '', title: 'New area', text: '' }, 'title');
+    } else if (tab === 'contact') {
+      p.innerHTML = '<p class="msg">Only enter real details. Empty fields keep the placeholder text on the website.</p>';
+      data.contact = data.contact || {}; data.social = data.social || [];
+      p.append(field('Official email', data.contact.email, v => data.contact.email = v, { type: 'email' }),
+        field('Phone', data.contact.phone, v => data.contact.phone = v),
+        field('Office address', data.contact.address, v => data.contact.address = v, { area: true }));
+      const h = document.createElement('h3'); h.textContent = 'Social media links (shown in the footer)'; p.appendChild(h);
+      const sw = document.createElement('div'); p.appendChild(sw);
+      const draw = () => {
+        sw.innerHTML = '';
+        data.social.forEach((s, i) => { const b = document.createElement('div'); b.className = 'item';
+          b.append(field('Label (e.g. Facebook)', s.label, v => s.label = v), field('URL (https://...)', s.url, v => s.url = v, { type: 'url' }), btn('Delete', () => { data.social.splice(i, 1); draw(); })); sw.appendChild(b); });
+        sw.appendChild(btn('+ Add link', () => { data.social.push({ label: '', url: '' }); draw(); }, 'btn'));
+      }; draw();
+    }
+  }
+
+  function validate() {
+    const urlOk = u => !u || /^https:\/\//i.test(u) || /^http:\/\//i.test(u);
+    for (const k of ['ventures', 'news', 'areas']) {
+      const seen = new Set();
+      for (const it of data[k]) {
+        const nm = it.name || it.title; if (!nm) return 'An item in "' + k + '" has no name/title.';
+        if (!it.slug) it.slug = slugify(nm);
+        it.slug = slugify(it.slug);
+        if (seen.has(it.slug)) return 'Duplicate slug "' + it.slug + '" in ' + k + '.'; seen.add(it.slug);
+        if (k === 'ventures') { if (!urlOk(it.website)) return 'Invalid website URL for ' + nm; if (!urlOk(it.logo)) return 'Invalid logo URL for ' + nm; }
+      }
+    }
+    for (const s of data.social || []) if (s.url && !/^https?:\/\//i.test(s.url)) return 'Social link "' + s.label + '" must start with https://';
+    return '';
+  }
+
+  $('#save').onclick = async () => {
+    const st = $('#status'); const err = validate();
+    if (err) { show(st, err, 'err'); st.scrollIntoView(); return; }
+    const out = { texts: {}, ventures: data.ventures, news: data.news, areas: data.areas, contact: data.contact, social: (data.social || []).filter(s => s.label && s.url) };
+    Object.keys(data.texts).forEach(k => { if (data.texts[k] !== data._defTexts[k]) out.texts[k] = data.texts[k]; });
+    const r = await sb.from('site_content').upsert({ id: 'main', json: out, updated_at: new Date().toISOString() });
+    if (r.error) show(st, 'Save failed: ' + (/row-level|policy|permission/i.test(r.error.message) ? 'this account is not allowed to publish (check the SQL policies and your admin UID).' : r.error.message), 'err');
+    else show(st, 'Saved. The live site now shows your changes.', 'ok');
+    st.scrollIntoView();
+  };
+}
+</script>
+</body></html>

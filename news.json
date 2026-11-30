@@ -1,0 +1,7 @@
+[
+  {"slug":"demo-group-announcement","demo":true,"category":"Corporate Announcements","date":"2026-11-30","title":"Demo: Corporate announcement placeholder","excerpt":"Sample item showing how an official announcement will appear.","body":["This is demo content. It shows the layout of a corporate announcement and is not a real announcement.","Replace this entry by editing content/news.json, or connect a CMS later."]},
+  {"slug":"demo-venture-update","demo":true,"category":"Venture Updates","date":"2026-11-29","title":"Demo: Venture update placeholder","excerpt":"Sample item showing how a venture update will appear.","body":["This is demo content, not a real venture update.","Each update can reference a venture by its slug."]},
+  {"slug":"demo-event","demo":true,"category":"Events","date":"2026-11-28","title":"Demo: Event listing placeholder","excerpt":"Sample item showing how an event will appear.","body":["This is demo content. No real event is announced here."]},
+  {"slug":"demo-insight-article","demo":true,"category":"Articles & Insights","date":"2026-11-27","title":"Demo: Insight article placeholder","excerpt":"Sample item showing how an article will appear.","body":["This is demo content. Long-form articles and insights will be published here."]},
+  {"slug":"demo-press-release","demo":true,"category":"Press Releases","date":"2026-11-26","title":"Demo: Press release placeholder","excerpt":"Sample item showing how a press release will appear.","body":["This is demo content, not a real press release."]}
+]

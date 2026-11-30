@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const J = f => JSON.parse(fs.readFileSync(path.join('content', f), 'utf8'));
+const J = f => JSON.parse(fs.readFileSync(f, 'utf8'));
 const site = J('site.json'), ventures = J('ventures.json'), areas = J('areas.json'), news = J('news.json');
 const SITE_URL = (process.env.SITE_URL || site.siteUrl).replace(/\/$/, '');
 const YEAR = new Date().getFullYear();
@@ -13,7 +13,11 @@ const E = (key, text, tag = 'span', attrs = '') => { DEFAULTS[key] = text; retur
 const fmtDate = d => new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 fs.rmSync(OUT, { recursive: true, force: true });
-fs.cpSync('src/assets', path.join(OUT, 'assets'), { recursive: true });
+// Flat repository layout: map files into the public/ structure
+const put = (src, dest) => { fs.mkdirSync(path.dirname(path.join(OUT, dest)), { recursive: true }); fs.copyFileSync(src, path.join(OUT, dest)); };
+put('style.css', 'assets/css/style.css');
+['main.js', 'render.js', 'supabase-config.js'].forEach(f => put(f, 'assets/js/' + f));
+['logo-horizontal.png', 'og-logo.png', 'favicon-32.png', 'apple-touch-icon.png', 'favicon.ico'].forEach(f => put(f, 'assets/img/' + f));
 
 const sitemapEntries = [];
 function write(urlPath, html, opts = {}) {
@@ -330,7 +334,7 @@ write('/404', layout({
 // ---------- admin ----------
 fs.mkdirSync(path.join(OUT, 'assets/data'), { recursive: true });
 fs.writeFileSync(path.join(OUT, 'assets/data/defaults.json'), JSON.stringify({ texts: DEFAULTS, ventures, news, areas, contact: { email: '', phone: '', address: '' }, social: [] }));
-fs.writeFileSync(path.join(OUT, 'admin.html'), fs.readFileSync('src/admin.html', 'utf8'));
+fs.writeFileSync(path.join(OUT, 'admin.html'), fs.readFileSync('admin.html', 'utf8'));
 
 // ---------- sitemap.xml / robots.txt ----------
 const today = new Date().toISOString().slice(0, 10);
