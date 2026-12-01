@@ -19,6 +19,22 @@
   var nCard=function(n){return '<article class="card in" data-cat="'+esc(n.category)+'"><span class="tag">'+esc(n.category)+(n.demo?'<span class="demo">DEMO CONTENT</span>':'')+'</span><h3>'+esc(n.title)+'</h3><p>'+esc(n.excerpt)+'</p><p style="font-size:.8rem;color:var(--grey);margin-bottom:6px">'+esc(fmt(n.date))+'</p><a class="more" href="/article?s='+encodeURIComponent(n.slug)+'">Read more →</a></article>'};
   var pad=function(i){return String(i+1).padStart(2,'0')};
 
+  var MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  var img=function(u){return safeUrl(u)?'<img src="'+esc(u)+'" alt="" loading="lazy" style="width:100%;max-height:200px;object-fit:cover;margin-bottom:16px">':''};
+  var more=function(u,t){return safeUrl(u)?'<a class="more" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+t+' →</a>':''};
+  var ps=function(a){return (a||[]).map(function(p){return '<p>'+esc(p)+'</p>'}).join('')};
+  var empty=function(t){return '<div class="empty">'+t+'</div>'};
+  var evCard=function(e){var d=e.date||'';var end=e.endDate&&e.endDate!==e.date?'Until '+e.endDate.slice(8,10)+' '+(MON[+e.endDate.slice(5,7)-1]||'')+' '+e.endDate.slice(0,4):'';return '<article class="ev"><div class="d"><b>'+esc(d.slice(8,10))+'</b><span>'+(MON[+d.slice(5,7)-1]||'')+' '+esc(d.slice(0,4))+'</span></div><div><span class="tag">'+esc(e.venture||'Group Event')+'</span><h3>'+esc(e.title)+'</h3><p class="meta">'+esc([e.time,e.location,end].filter(Boolean).join(' · '))+'</p>'+img(e.image)+'<p>'+esc(e.description)+'</p>'+more(e.link,'Details / Register')+'</div></article>'};
+  var evHtml=function(list){
+    var t=new Date(),today=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
+    var end=function(e){return e.endDate||e.date};
+    var up=list.filter(function(e){return end(e)>=today}).sort(function(a,b){return a.date<b.date?-1:1});
+    var past=list.filter(function(e){return end(e)<today}).sort(function(a,b){return a.date<b.date?1:-1});
+    return '<h2>Upcoming Events</h2>'+(up.length?up.map(evCard).join(''):empty('No upcoming events have been announced yet.'))+'<h2 style="margin-top:48px">Past Events</h2>'+(past.length?past.map(evCard).join(''):empty('No past events to show yet.'));
+  };
+  var prCard=function(p){return '<article class="card in">'+img(p.image)+'<span class="tag">'+esc([p.status,p.venture].filter(Boolean).join(' · '))+'</span><h3>'+esc(p.title)+'</h3><p>'+esc(p.summary)+'</p>'+ps(p.details)+more(p.link,'Learn more')+'</article>'};
+  var acCard=function(a){return '<article class="card in">'+img(a.image)+'<span class="tag">'+esc([a.date,a.venture].filter(Boolean).join(' · '))+'</span><h3>'+esc(a.title)+'</h3><p>'+esc(a.description)+'</p>'+more(a.link,'Read more')+'</article>'};
+
   function apply(d){
     if(!d) return;
     // plain text keys
@@ -28,6 +44,9 @@
       var k=el.getAttribute('data-render'),lim=+el.getAttribute('data-limit')||0;
       if(k==='ventures'&&d.ventures)el.innerHTML=d.ventures.map(vCard).join('');
       if(k==='news'&&d.news){var l=d.news.slice().sort(function(a,b){return a.date<b.date?1:-1});if(lim)l=l.slice(0,lim);el.innerHTML=l.map(nCard).join('')}
+      if(k==='events'&&d.events)el.innerHTML=evHtml(d.events);
+      if(k==='projects'&&d.projects)el.innerHTML=d.projects.length?d.projects.map(prCard).join(''):empty('No projects have been published yet.');
+      if(k==='achievements'&&d.achievements)el.innerHTML=d.achievements.length?d.achievements.map(acCard).join(''):empty('No achievements have been published yet. Only confirmed achievements are listed here.');
       if(k==='areas-home'&&d.areas)el.innerHTML=d.areas.map(function(a,i){return '<div class="listrow in"><div class="num">'+pad(i)+'</div><div><h3>'+esc(a.title)+'</h3><p>'+esc(a.text)+'</p></div></div>'}).join('');
       if(k==='areas-page'&&d.areas)el.innerHTML=d.areas.map(function(a,i){return '<section style="padding:44px 0;border-top:1px solid var(--line)"><div class="split" style="align-items:start"><div><div class="num">'+pad(i)+'</div><h2>'+esc(a.title)+'</h2></div><div><p class="lead">'+esc(a.text)+'</p></div></div></section>'}).join('');
       if(k==='contact'&&d.contact){

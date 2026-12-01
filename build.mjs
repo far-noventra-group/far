@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const J = f => JSON.parse(fs.readFileSync(f, 'utf8'));
-const site = J('site.json'), ventures = J('ventures.json'), areas = J('areas.json'), news = J('news.json');
+const site = J('site.json'), ventures = J('ventures.json'), areas = J('areas.json'), news = J('news.json'), projects = J('projects.json'), achievements = J('achievements.json'), events = J('events.json');
 const SITE_URL = (process.env.SITE_URL || site.siteUrl).replace(/\/$/, '');
 const YEAR = new Date().getFullYear();
 const OUT = 'public';
@@ -97,6 +97,21 @@ function footer() {
 </div></footer>`;
 }
 
+const safeUrl = u => /^https?:\/\//i.test(u || '') ? u : '';
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const paras = a => (a || []).map(p => `<p>${esc(p)}</p>`).join('');
+const imgTag = u => safeUrl(u) ? `<img src="${esc(u)}" alt="" loading="lazy" style="width:100%;max-height:200px;object-fit:cover;margin-bottom:16px">` : '';
+const moreLink = (u, t) => safeUrl(u) ? `<a class="more" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${t} →</a>` : '';
+const eventCard = e => `<article class="ev"><div class="d"><b>${esc((e.date || '').slice(8, 10))}</b><span>${MON[+(e.date || '').slice(5, 7) - 1] || ''} ${esc((e.date || '').slice(0, 4))}</span></div><div><span class="tag">${esc(e.venture || 'Group Event')}</span><h3>${esc(e.title)}</h3><p class="meta">${esc([e.time, e.location, e.endDate && e.endDate !== e.date ? 'Until ' + e.endDate.slice(8, 10) + ' ' + (MON[+e.endDate.slice(5, 7) - 1] || '') + ' ' + e.endDate.slice(0, 4) : ''].filter(Boolean).join(' · '))}</p>${imgTag(e.image)}<p>${esc(e.description)}</p>${moreLink(e.link, 'Details / Register')}</div></article>`;
+const projectCard = p => `<article class="card">${imgTag(p.image)}<span class="tag">${esc([p.status, p.venture].filter(Boolean).join(' · '))}</span><h3>${esc(p.title)}</h3><p>${esc(p.summary)}</p>${paras(p.details)}${moreLink(p.link, 'Learn more')}</article>`;
+const achievementCard = a => `<article class="card">${imgTag(a.image)}<span class="tag">${esc([a.date, a.venture].filter(Boolean).join(' · '))}</span><h3>${esc(a.title)}</h3><p>${esc(a.description)}</p>${moreLink(a.link, 'Read more')}</article>`;
+const emptyBox = t => `<div class="empty">${t}</div>`;
+const eventsHtml = (list, today) => {
+  const end = e => e.endDate || e.date;
+  const up = list.filter(e => end(e) >= today).sort((a, b) => a.date < b.date ? -1 : 1), past = list.filter(e => end(e) < today).sort((a, b) => a.date < b.date ? 1 : -1);
+  return `<h2>Upcoming Events</h2>${up.length ? up.map(eventCard).join('') : emptyBox('No upcoming events have been announced yet.')}<h2 style="margin-top:48px">Past Events</h2>${past.length ? past.map(eventCard).join('') : emptyBox('No past events to show yet.')}`;
+};
+const subnav = cur => `<nav class="subnav" aria-label="Activities">${[['/news', 'News'], ['/events', 'Events'], ['/projects', 'Projects'], ['/achievements', 'Achievements']].map(([h, l]) => `<a href="${h}"${h === cur ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
 const hero = (title, desc, crumb) => `<section class="page-hero"><div class="wrap"><div class="crumbs"><a href="/">Home</a> / ${esc(crumb || title)}</div><h1>${esc(title)}</h1><p>${esc(desc)}</p></div></section>`;
 const head = (eyebrow, title, lead) => `<div class="head rv"><div class="eyebrow">${eyebrow}</div><h2>${title}</h2>${lead ? `<p class="lead">${lead}</p>` : ''}</div>`;
 const cta = (title, text, href, label) => `<section class="cta"><div class="wrap"><div><h2>${title}</h2><p>${text}</p></div><a class="btn" href="${href}">${label}</a></div></section>`;
@@ -184,6 +199,10 @@ ${head('Latest News & Announcements', 'News from the Group.')}
 <p style="margin-top:28px"><a class="btn outline" href="/news">All News &amp; Insights</a></p>
 </div></section>
 
+<section class="alt"><div class="wrap">
+${head('Corporate Activities', 'Events, projects and milestones.')}
+<div class="grid g3"><a class="card rv" href="/events"><h3>Events</h3><p>Upcoming and past events of the Group and its ventures.</p><span class="more">View events →</span></a><a class="card rv" href="/projects"><h3>Projects</h3><p>Initiatives and projects across the Group.</p><span class="more">View projects →</span></a><a class="card rv" href="/achievements"><h3>Achievements</h3><p>Confirmed milestones and recognition.</p><span class="more">View achievements →</span></a></div>
+</div></section>
 ${cta('Partner with FAR Noventra Group.', 'We welcome conversations with organizations and individuals who share our interest in building meaningful initiatives.', '/partnerships', 'Explore Partnerships')}
 <section><div class="wrap split"><div class="rv"><div class="eyebrow">Contact</div><h2>Get in touch.</h2><p class="lead">For business, partnership or general enquiries, use our contact page.</p></div><div class="rv"><a class="btn" href="/contact">Contact Us</a></div></div></section>`;
 write('/', layout({ title: site.name, desc: site.description, path: '/', key: '/', body: homeBody }));
@@ -259,7 +278,7 @@ const cats = [...new Set(news.map(n => n.category))];
 write('/news', layout({
   title: 'News & Insights', desc: 'News, announcements, venture updates, events, articles and press releases from FAR Noventra Group.', path: '/news', key: '/news',
   body: `${hero('News & Insights', 'Announcements, updates, events and ideas from the Group.', 'News & Insights')}
-<section><div class="wrap"><p class="note"><strong>Demo content.</strong> Items marked DEMO CONTENT are placeholders showing the layout. Replace them from the admin panel.</p>
+<section><div class="wrap">${subnav('/news')}<p class="note"><strong>Demo content.</strong> Items marked DEMO CONTENT are placeholders showing the layout. Replace them from the admin panel.</p>
 <div class="filters" role="group" aria-label="Filter by category"><button data-filter="all" aria-pressed="true">All</button>${cats.map(c => `<button data-filter="${esc(c)}" aria-pressed="false">${esc(c)}</button>`).join('')}</div>
 <div class="grid g3" data-render="news">${news.map(newsCard).join('')}</div></div></section>`
 }));
@@ -270,6 +289,15 @@ for (const n of news) {
 <section><div class="wrap prose">${n.demo ? '<p class="note"><strong>Demo content.</strong> This is not a real news item.</p>' : ''}${n.body.map(p => `<p>${esc(p)}</p>`).join('')}<p><a class="btn outline" href="/news">← Back to News</a></p></div></section>`
   }));
 }
+
+// ---------- EVENTS / PROJECTS / ACHIEVEMENTS ----------
+const todayStr = new Date().toISOString().slice(0, 10);
+write('/events', layout({ title: 'Events', desc: 'Upcoming and past events of FAR Noventra Group and its ventures.', path: '/events', key: '/news',
+  body: `${hero('Events', 'Upcoming and past events across the Group.', 'Events')}<section><div class="wrap">${subnav('/events')}<div data-render="events">${eventsHtml(events, todayStr)}</div></div></section>` }));
+write('/projects', layout({ title: 'Projects', desc: 'Projects and initiatives of FAR Noventra Group and its ventures.', path: '/projects', key: '/news',
+  body: `${hero('Projects', 'Initiatives and projects across the Group.', 'Projects')}<section><div class="wrap">${subnav('/projects')}<div class="grid g2" data-render="projects">${projects.length ? projects.map(projectCard).join('') : emptyBox('No projects have been published yet.')}</div></div></section>` }));
+write('/achievements', layout({ title: 'Achievements', desc: 'Verified achievements of FAR Noventra Group and its ventures.', path: '/achievements', key: '/news',
+  body: `${hero('Achievements', 'Milestones and recognition, published only when confirmed.', 'Achievements')}<section><div class="wrap">${subnav('/achievements')}<div class="grid g2" data-render="achievements">${achievements.length ? achievements.map(achievementCard).join('') : emptyBox('No achievements have been published yet. Only confirmed achievements are listed here.')}</div></div></section>` }));
 
 // ---------- CAREERS ----------
 write('/careers', layout({
@@ -321,7 +349,7 @@ legal('cookie-policy', 'Cookie Policy', [['Current status', 'This website does n
 legal('disclaimer', 'Disclaimer', [['General information', 'Information on this website is provided for general purposes. [To be completed.]'], ['Ventures and initiatives', 'Ventures and initiatives presented here may be independent organizations. Association with FAR Noventra Group does not imply legal ownership, subsidiary status or formal acquisition unless explicitly stated.'], ['External links', '[To be completed.]']]);
 
 // ---------- SITEMAP + 404 ----------
-const pageList = [['Home', '/'], ['About Us', '/about'], ['Our Ventures', '/ventures'], ...ventures.map(v => ['— ' + v.name, '/ventures/' + v.slug]), ['Business Areas', '/business-areas'], ['Leadership', '/leadership'], ['News & Insights', '/news'], ['Careers', '/careers'], ['Partnerships', '/partnerships'], ['Contact', '/contact'], ['Privacy Policy', '/privacy-policy'], ['Terms & Conditions', '/terms-and-conditions'], ['Cookie Policy', '/cookie-policy'], ['Disclaimer', '/disclaimer']];
+const pageList = [['Home', '/'], ['About Us', '/about'], ['Our Ventures', '/ventures'], ...ventures.map(v => ['— ' + v.name, '/ventures/' + v.slug]), ['Business Areas', '/business-areas'], ['Leadership', '/leadership'], ['News & Insights', '/news'], ['Events', '/events'], ['Projects', '/projects'], ['Achievements', '/achievements'], ['Careers', '/careers'], ['Partnerships', '/partnerships'], ['Contact', '/contact'], ['Privacy Policy', '/privacy-policy'], ['Terms & Conditions', '/terms-and-conditions'], ['Cookie Policy', '/cookie-policy'], ['Disclaimer', '/disclaimer']];
 write('/sitemap', layout({
   title: 'Sitemap', desc: 'All pages of the FAR Noventra Group website.', path: '/sitemap', key: '',
   body: `${hero('Sitemap', 'All pages at a glance.', 'Sitemap')}<section><div class="wrap prose"><ul class="clean">${pageList.map(([l, h]) => `<li><a href="${h}" style="text-decoration:underline">${esc(l)}</a></li>`).join('')}</ul></div></section>`
@@ -333,7 +361,7 @@ write('/404', layout({
 
 // ---------- admin ----------
 fs.mkdirSync(path.join(OUT, 'assets/data'), { recursive: true });
-fs.writeFileSync(path.join(OUT, 'assets/data/defaults.json'), JSON.stringify({ texts: DEFAULTS, ventures, news, areas, contact: { email: '', phone: '', address: '' }, social: [] }));
+fs.writeFileSync(path.join(OUT, 'assets/data/defaults.json'), JSON.stringify({ texts: DEFAULTS, ventures, news, areas, projects, achievements, events, contact: { email: '', phone: '', address: '' }, social: [] }));
 fs.writeFileSync(path.join(OUT, 'admin.html'), fs.readFileSync('admin.html', 'utf8'));
 
 // ---------- sitemap.xml / robots.txt ----------

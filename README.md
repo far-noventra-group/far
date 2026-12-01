@@ -45,3 +45,6 @@ One-time setup (free Supabase plan):
 3. **SQL Editor**: paste `supabase.sql`, replace both `PASTE_ADMIN_UID` with your UID, Run. Only that UID can write; everyone can read.
 4. **Project Settings → API**: copy *Project URL* and the *anon public* key into `supabase-config.js`. Redeploy.
 Notes: never use the `service_role` key anywhere in this project. Logos/photos are entered as public image URLs (Supabase Storage uploads can be added later). Admin edits appear in the browser; the static HTML (what search engines first see) keeps the built-in text until you also update the `*.json` content files and rebuild.
+
+## Events, Projects, Achievements
+Edit them from the admin panel (tabs: Events, Projects, Achievements) or in `events.json`, `projects.json`, `achievements.json`. Events sort automatically into Upcoming and Past by date. They start empty on purpose: only real, confirmed items should be published.

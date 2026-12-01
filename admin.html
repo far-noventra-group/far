@@ -70,11 +70,11 @@ if (!cfg.url || !cfg.anonKey) {
     let remote = null;
     try { const r = await sb.from('site_content').select('json').eq('id', 'main').maybeSingle(); if (r.data && r.data.json) remote = r.data.json; } catch (e) { }
     data = remote ? Object.assign({}, def, remote, { texts: Object.assign({}, def.texts, remote.texts || {}) }) : def;
-    data._defTexts = def.texts;
+    data._defTexts = def.texts; ['events', 'projects', 'achievements'].forEach(k => { data[k] = data[k] || []; });
     renderTabs(); renderPanel();
   }
 
-  const TABS = [['texts', 'Page Texts'], ['ventures', 'Ventures'], ['news', 'News'], ['areas', 'Business Areas'], ['contact', 'Contact & Social']];
+  const TABS = [['texts', 'Page Texts'], ['ventures', 'Ventures'], ['news', 'News'], ['events', 'Events'], ['projects', 'Projects'], ['achievements', 'Achievements'], ['areas', 'Business Areas'], ['contact', 'Contact & Social']];
   function renderTabs() {
     const t = $('#tabs'); t.innerHTML = '';
     TABS.forEach(([k, l]) => { const b = document.createElement('button'); b.textContent = l; b.setAttribute('aria-pressed', k === tab); b.onclick = () => { tab = k; renderTabs(); renderPanel(); }; t.appendChild(b); });
@@ -86,6 +86,7 @@ if (!cfg.url || !cfg.anonKey) {
     const l = document.createElement('label'); l.textContent = label; w.appendChild(l);
     let i;
     if (opts.type === 'check') { i = document.createElement('input'); i.type = 'checkbox'; i.checked = !!value; i.style.width = 'auto'; i.onchange = () => onch(i.checked); l.prepend(i, ' '); return w; }
+    if (opts.options) { i = document.createElement('select'); opts.options.forEach(o => { const op = document.createElement('option'); op.value = o; op.textContent = o || '(none)'; i.appendChild(op); }); i.value = value || ''; i.onchange = () => onch(i.value); w.appendChild(i); return w; }
     i = document.createElement(opts.area ? 'textarea' : 'input');
     if (!opts.area) i.type = opts.type || 'text';
     i.value = value == null ? '' : value; if (opts.area) i.style.minHeight = (opts.h || 90) + 'px';
@@ -104,7 +105,7 @@ if (!cfg.url || !cfg.anonKey) {
         const isArr = f.lines;
         box.appendChild(field(f.label, isArr ? (it[f.key] || []).join('\n') : it[f.key],
           v => { it[f.key] = isArr ? v.split('\n').map(x => x.trim()).filter(Boolean) : v; if (f.key === titleKey) h.textContent = v || '(untitled)'; },
-          { area: f.area || isArr, type: f.type, h: f.h }));
+          { area: f.area || isArr, type: f.type, h: f.h, options: f.options }));
       });
       const row = document.createElement('div'); row.className = 'row';
       row.append(btn('↑ Up', () => { if (i > 0) { [arr[i - 1], arr[i]] = [arr[i], arr[i - 1]]; listEditor(name, fields, blank, titleKey); } }),
@@ -137,6 +138,26 @@ if (!cfg.url || !cfg.anonKey) {
         { key: 'date', label: 'Date', type: 'date' }, { key: 'excerpt', label: 'Excerpt', area: true },
         { key: 'body', label: 'Body (one paragraph per line)', lines: true, h: 140 }, { key: 'demo', label: 'Mark as demo content', type: 'check' }
       ], { slug: '', title: 'New article', category: 'Corporate Announcements', date: new Date().toISOString().slice(0, 10), excerpt: '', body: [], demo: false }, 'title');
+    } else if (tab === 'events') {
+      p.innerHTML = '<p class="msg">Add only real events. Upcoming and past events sort automatically by date. Link = registration or details page (https). Image = public image URL (https).</p>';
+      listEditor('events', [
+        { key: 'title', label: 'Event title' }, { key: 'date', label: 'Start date', type: 'date' }, { key: 'endDate', label: 'End date (optional, for multi-day)', type: 'date' },
+        { key: 'time', label: 'Time (e.g. 4:00 PM)' }, { key: 'location', label: 'Location or "Online"' }, { key: 'venture', label: 'Venture (e.g. TalentVerse Bangladesh; blank = Group event)' },
+        { key: 'description', label: 'Description', area: true }, { key: 'link', label: 'Registration / details URL', type: 'url' }, { key: 'image', label: 'Image URL', type: 'url' }
+      ], { title: 'New event', date: new Date().toISOString().slice(0, 10), endDate: '', time: '', location: '', venture: '', description: '', link: '', image: '' }, 'title');
+    } else if (tab === 'projects') {
+      p.innerHTML = '<p class="msg">Add only real projects. Status controls the label shown on the card.</p>';
+      listEditor('projects', [
+        { key: 'title', label: 'Project title' }, { key: 'status', label: 'Status', options: ['', 'Planned', 'Ongoing', 'Completed'] },
+        { key: 'venture', label: 'Venture (optional)' }, { key: 'summary', label: 'Summary', area: true },
+        { key: 'details', label: 'Details (one paragraph per line)', lines: true, h: 120 }, { key: 'link', label: 'Link (https)', type: 'url' }, { key: 'image', label: 'Image URL', type: 'url' }
+      ], { title: 'New project', status: 'Ongoing', venture: '', summary: '', details: [], link: '', image: '' }, 'title');
+    } else if (tab === 'achievements') {
+      p.innerHTML = '<p class="msg"><strong>Publish only achievements that are real and confirmed.</strong> Do not add estimates or unverified claims.</p>';
+      listEditor('achievements', [
+        { key: 'title', label: 'Achievement title' }, { key: 'date', label: 'Date or year (e.g. 2026)' }, { key: 'venture', label: 'Venture (optional)' },
+        { key: 'description', label: 'Description', area: true }, { key: 'link', label: 'Proof / source link (https)', type: 'url' }, { key: 'image', label: 'Image URL', type: 'url' }
+      ], { title: 'New achievement', date: '', venture: '', description: '', link: '', image: '' }, 'title');
     } else if (tab === 'areas') {
       listEditor('areas', [{ key: 'title', label: 'Title' }, { key: 'slug', label: 'Slug' }, { key: 'text', label: 'Description', area: true }], { slug: '', title: 'New area', text: '' }, 'title');
     } else if (tab === 'contact') {
@@ -168,6 +189,12 @@ if (!cfg.url || !cfg.anonKey) {
         if (k === 'ventures') { if (!urlOk(it.website)) return 'Invalid website URL for ' + nm; if (!urlOk(it.logo)) return 'Invalid logo URL for ' + nm; }
       }
     }
+    for (const k of ['events', 'projects', 'achievements']) for (const it of data[k]) {
+      if (!it.title) return 'An item in "' + k + '" has no title.';
+      if (!urlOk(it.link)) return 'Invalid link URL for ' + it.title; if (!urlOk(it.image)) return 'Invalid image URL for ' + it.title;
+      if (k === 'events' && !/^\d{4}-\d{2}-\d{2}$/.test(it.date || '')) return 'Event "' + it.title + '" needs a start date.';
+      if (k === 'events' && it.endDate && it.endDate < it.date) return 'Event "' + it.title + '" ends before it starts.';
+    }
     for (const s of data.social || []) if (s.url && !/^https?:\/\//i.test(s.url)) return 'Social link "' + s.label + '" must start with https://';
     return '';
   }
@@ -175,7 +202,7 @@ if (!cfg.url || !cfg.anonKey) {
   $('#save').onclick = async () => {
     const st = $('#status'); const err = validate();
     if (err) { show(st, err, 'err'); st.scrollIntoView(); return; }
-    const out = { texts: {}, ventures: data.ventures, news: data.news, areas: data.areas, contact: data.contact, social: (data.social || []).filter(s => s.label && s.url) };
+    const out = { texts: {}, ventures: data.ventures, news: data.news, areas: data.areas, events: data.events, projects: data.projects, achievements: data.achievements, contact: data.contact, social: (data.social || []).filter(s => s.label && s.url) };
     Object.keys(data.texts).forEach(k => { if (data.texts[k] !== data._defTexts[k]) out.texts[k] = data.texts[k]; });
     const r = await sb.from('site_content').upsert({ id: 'main', json: out, updated_at: new Date().toISOString() });
     if (r.error) show(st, 'Save failed: ' + (/row-level|policy|permission/i.test(r.error.message) ? 'this account is not allowed to publish (check the SQL policies and your admin UID).' : r.error.message), 'err');
