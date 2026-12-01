@@ -10,6 +10,44 @@ const OUT = 'public';
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const DEFAULTS = {};
 const E = (key, text, tag = 'span', attrs = '') => { DEFAULTS[key] = text; return `<${tag} data-edit="${key}"${attrs}>${esc(text)}</${tag}>`; };
+// ---- automatic editable text: every plain-text element gets a stable key so the admin panel can edit it
+const PAGE_OF = {};
+const decode = t => t.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+const hash = t => { let h = 5381; for (const c of t) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0; return h.toString(36); };
+function maskRegions(html, marker) {            // hide balanced elements (dynamic lists, forms) from auto-keying
+  const saved = []; let out = '', i = 0;
+  const re = new RegExp(marker, 'g'); let m;
+  while ((m = re.exec(html))) {
+    const start = html.lastIndexOf('<', m.index); if (start < i) continue;
+    const tag = /^<([a-z0-9]+)/.exec(html.slice(start, start + 20))[1];
+    const rt = new RegExp('<' + tag + '[\\s>]|</' + tag + '>', 'g'); rt.lastIndex = start + 1; let depth = 1, e;
+    while (depth && (e = rt.exec(html))) depth += e[0][1] === '/' ? -1 : 1;
+    const end = rt.lastIndex;
+    out += html.slice(i, start) + '\u0000' + saved.length + '\u0000'; saved.push(html.slice(start, end)); i = end; re.lastIndex = end;
+  }
+  return { text: out + html.slice(i), saved };
+}
+function autoEdit(html, pageId) {
+  let { text, saved } = maskRegions(html, 'data-render="');
+  const m2 = maskRegions(text, 'class="form-box"'); text = m2.text; const saved2 = m2.saved;
+  const counts = {};
+  const leaf = /<(h[1-4]|p|li|a|button|span|div|dt|dd|label|strong|em|b|small|th|td|summary)(\s[^>]*)?>([^<>]+)<\/\1>/g;
+  const proc = (seg, scope) => seg.replace(leaf, (all, tag, attrs = '', inner) => {
+    if (/data-edit/.test(attrs) || !/[A-Za-z\u0980-\u09FF]/.test(inner)) return all;
+    const plain = decode(inner.trim()); const base = scope + '|' + hash(plain); counts[base] = (counts[base] || 0) + 1;
+    const key = base + (counts[base] > 1 ? '|' + counts[base] : '');
+    DEFAULTS[key] = plain; PAGE_OF[key] = scope;
+    return `<${tag}${attrs} data-edit="${key}">${inner}</${tag}>`;
+  });
+  // header + footer are shared: key them globally
+  text = text.replace(/<(header|footer)\b[\s\S]*?<\/\1>/g, r => proc(r, 'global'));
+  const parts = text.split(/(<(?:header|footer)\b[\s\S]*?<\/(?:header|footer)>)/);
+  text = parts.map(p => /^<(header|footer)\b/.test(p) ? p : proc(p, pageId)).join('');
+  text = text.replace(/\u0000(\d+)\u0000/g, (_, n) => saved2[n]).replace(/\u0000(\d+)\u0000/g, (_, n) => saved[n]);
+  // keys that already existed (E helper) still need a page label
+  for (const k of [...html.matchAll(/data-edit="([^"]+)"/g)].map(x => x[1])) if (!PAGE_OF[k]) PAGE_OF[k] = pageId;
+  return text;
+}
 const fmtDate = d => new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 fs.rmSync(OUT, { recursive: true, force: true });
@@ -22,6 +60,7 @@ put('style.css', 'assets/css/style.css');
 const sitemapEntries = [];
 function write(urlPath, html, opts = {}) {
   const file = urlPath === '/' ? 'index.html' : urlPath.replace(/^\//, '') + '.html';
+  if (!/^(ventures\/|news\/|venture$|article$|sitemap$)/.test(urlPath.slice(1))) html = autoEdit(html, urlPath === '/' ? 'home' : urlPath.slice(1));
   fs.mkdirSync(path.dirname(path.join(OUT, file)), { recursive: true });
   fs.writeFileSync(path.join(OUT, file), html);
   if (!opts.noindex) sitemapEntries.push(urlPath);
@@ -361,7 +400,7 @@ write('/404', layout({
 
 // ---------- admin ----------
 fs.mkdirSync(path.join(OUT, 'assets/data'), { recursive: true });
-fs.writeFileSync(path.join(OUT, 'assets/data/defaults.json'), JSON.stringify({ texts: DEFAULTS, ventures, news, areas, projects, achievements, events, contact: { email: '', phone: '', address: '' }, social: [] }));
+fs.writeFileSync(path.join(OUT, 'assets/data/defaults.json'), JSON.stringify({ texts: DEFAULTS, pages: PAGE_OF, ventures, news, areas, projects, achievements, events, contact: { email: '', phone: '', address: '' }, social: [] }));
 fs.writeFileSync(path.join(OUT, 'admin.html'), fs.readFileSync('admin.html', 'utf8'));
 
 // ---------- sitemap.xml / robots.txt ----------

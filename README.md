@@ -48,3 +48,6 @@ Notes: never use the `service_role` key anywhere in this project. Logos/photos a
 
 ## Events, Projects, Achievements
 Edit them from the admin panel (tabs: Events, Projects, Achievements) or in `events.json`, `projects.json`, `achievements.json`. Events sort automatically into Upcoming and Past by date. They start empty on purpose: only real, confirmed items should be published.
+
+## Editing every text from the admin panel
+`build.mjs` automatically gives every plain text on every page a key. In `/admin` → **Page Texts**, pick a page (or "Header & Footer"), edit any text and press **Save & Publish**. Lists (ventures, news, events, projects, achievements, business areas, contact, social) have their own tabs. Not editable from admin: images/logo, link addresses, colours, layout, and the page title/description used by search engines (change those in `build.mjs`).

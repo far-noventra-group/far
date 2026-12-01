@@ -69,8 +69,8 @@ if (!cfg.url || !cfg.anonKey) {
     const def = await (await fetch('/assets/data/defaults.json')).json();
     let remote = null;
     try { const r = await sb.from('site_content').select('json').eq('id', 'main').maybeSingle(); if (r.data && r.data.json) remote = r.data.json; } catch (e) { }
-    data = remote ? Object.assign({}, def, remote, { texts: Object.assign({}, def.texts, remote.texts || {}) }) : def;
-    data._defTexts = def.texts; ['events', 'projects', 'achievements'].forEach(k => { data[k] = data[k] || []; });
+    data = Object.assign({}, def, remote || {}, { texts: Object.assign({}, def.texts, (remote && remote.texts) || {}) });
+    data._defTexts = def.texts; data._pages = def.pages || {}; ['events', 'projects', 'achievements'].forEach(k => { data[k] = data[k] || []; });
     renderTabs(); renderPanel();
   }
 
@@ -119,10 +119,31 @@ if (!cfg.url || !cfg.anonKey) {
   function renderPanel() {
     const p = $('#panel'); p.innerHTML = '';
     if (tab === 'texts') {
-      const n = document.createElement('p'); n.className = 'msg'; n.textContent = 'Edit the main page texts. Leave a field equal to the original to keep the default.'; p.appendChild(n);
-      Object.keys(data._defTexts).forEach(k => {
-        const w = field(k, data.texts[k], v => { data.texts[k] = v; }, { area: true, h: 70 }); p.appendChild(w);
-      });
+      const n = document.createElement('p'); n.className = 'msg'; n.textContent = 'Every text on the website can be edited here. Pick a page, edit, then press Save & Publish. Use ↺ to restore the original text of a field. Links, images, forms and the lists (ventures, news, etc.) are edited in their own tabs.'; p.appendChild(n);
+      const pages = data._pages || {}; const ids = [...new Set(Object.keys(data._defTexts).map(k => pages[k] || 'other'))];
+      const nice = id => id === 'global' ? 'Header & Footer (all pages)' : id === 'home' ? 'Home' : id.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+      ids.sort((a, b) => a === 'global' ? 1 : b === 'global' ? -1 : a === 'home' ? -1 : b === 'home' ? 1 : a.localeCompare(b));
+      const bar = document.createElement('div'); bar.className = 'item';
+      const sel = document.createElement('select'); sel.style.cssText = 'width:100%;padding:10px;margin-bottom:10px;font:inherit';
+      ids.forEach(id => { const o = document.createElement('option'); o.value = id; o.textContent = nice(id) + ' (' + Object.keys(data._defTexts).filter(k => (pages[k] || 'other') === id).length + ')'; sel.appendChild(o); });
+      sel.value = data._textPage && ids.includes(data._textPage) ? data._textPage : ids[0];
+      const q = document.createElement('input'); q.type = 'search'; q.placeholder = 'Search texts…'; q.style.cssText = 'width:100%;padding:10px;font:inherit;border:1px solid #B5BFCE'; q.value = data._textQ || '';
+      bar.append(sel, q); p.appendChild(bar);
+      const list = document.createElement('div'); p.appendChild(list);
+      const draw = () => {
+        data._textPage = sel.value; data._textQ = q.value; list.innerHTML = '';
+        const term = q.value.trim().toLowerCase();
+        Object.keys(data._defTexts).filter(k => term ? (data.texts[k] || '').toLowerCase().includes(term) || data._defTexts[k].toLowerCase().includes(term) : (pages[k] || 'other') === sel.value).slice(0, 150).forEach(k => {
+          const w = document.createElement('div'); w.className = 'fr';
+          const lab = document.createElement('label'); lab.textContent = term ? nice(pages[k] || 'other') + ': ' + data._defTexts[k].slice(0, 60) : data._defTexts[k].slice(0, 70) + (data._defTexts[k].length > 70 ? '…' : ''); w.appendChild(lab);
+          const ta = document.createElement('textarea'); ta.value = data.texts[k] != null ? data.texts[k] : data._defTexts[k]; ta.style.minHeight = (data._defTexts[k].length > 120 ? 100 : 56) + 'px';
+          ta.oninput = () => { data.texts[k] = ta.value; };
+          const rs = btn('↺ Original', () => { data.texts[k] = data._defTexts[k]; ta.value = data._defTexts[k]; }); rs.style.marginTop = '6px';
+          w.append(ta, rs); list.appendChild(w);
+        });
+        if (!list.children.length) list.innerHTML = '<p class="msg">No texts found.</p>';
+      };
+      sel.onchange = () => { q.value = ''; draw(); }; q.oninput = draw; draw();
     } else if (tab === 'ventures') {
       p.innerHTML = '<p class="msg">Describe each venture according to its real relationship with the Group. Logo = a public image URL (https). Website = full URL (https).</p>';
       listEditor('ventures', [
