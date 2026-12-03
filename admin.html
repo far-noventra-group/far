@@ -59,10 +59,18 @@ if (!cfg.url || !cfg.anonKey) {
   });
   $('#out').onclick = () => sb.auth.signOut();
   let started = false;
-  sb.auth.onAuthStateChange(async (_ev, session) => {
+  // NOTE: Supabase must not be called inside this callback (it can deadlock), so loading is deferred.
+  sb.auth.onAuthStateChange((_ev, session) => {
     const u = session && session.user;
     $('#login').classList.toggle('hidden', !!u); $('#app').classList.toggle('hidden', !u);
-    if (u && !started) { started = true; await start(); } if (!u) started = false;
+    if (u && !started) {
+      started = true;
+      setTimeout(async () => {
+        try { await start(); }
+        catch (e) { started = false; show($('#status'), 'Could not load the admin data: ' + (e && e.message ? e.message : e), 'err'); }
+      }, 0);
+    }
+    if (!u) started = false;
   });
 
   async function start() {
