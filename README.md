@@ -28,7 +28,7 @@ The forms validate input but send nothing. To make them real you need a backend:
 
 ## Still needed from the company
 - Optional: transparent-background (SVG/PNG) and white/dark logo versions for sharper display on dark backgrounds
-- Official venture logos, descriptions, websites, and confirmed relationship wording for TVBD, NYN, VYA, AIYF
+- Official venture logos, descriptions, websites, and confirmed relationship wording for TVBD, VYA, AIYF
 - Founder photo, biography, leadership philosophy; future director details
 - Official email, phone, office address, social media URLs
 - Real news/announcements (current items are labelled DEMO)
