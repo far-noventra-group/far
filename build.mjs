@@ -55,7 +55,7 @@ fs.rmSync(OUT, { recursive: true, force: true });
 const put = (src, dest) => { fs.mkdirSync(path.dirname(path.join(OUT, dest)), { recursive: true }); fs.copyFileSync(src, path.join(OUT, dest)); };
 put('style.css', 'assets/css/style.css');
 ['main.js', 'render.js', 'supabase-config.js'].forEach(f => put(f, 'assets/js/' + f));
-['logo-horizontal.png', 'og-logo.png', 'favicon-32.png', 'apple-touch-icon.png', 'favicon.ico'].forEach(f => put(f, 'assets/img/' + f));
+['logo-horizontal.png', 'logo-square.png', 'logo-circle.png', 'og-logo.png', 'favicon-32.png', 'apple-touch-icon.png', 'favicon.ico'].forEach(f => put(f, 'assets/img/' + f));
 
 const sitemapEntries = [];
 function write(urlPath, html, opts = {}) {
@@ -104,9 +104,11 @@ ${noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" hr
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/css/style.css">
+<script>try{if(!sessionStorage.getItem('fn-intro')&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('intro-on')}catch(e){}</script>
 <script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'Organization', name: site.name, slogan: site.tagline, url: SITE_URL, founder: { '@type': 'Person', name: 'Fahad Abdur Rahman' } })}</script>
 </head>
 <body>
+<div class="intro" id="intro" aria-hidden="true"><div class="intro-in"><div class="intro-seal"><svg viewBox="0 0 300 300" fill="none"><circle class="ring r2" cx="150" cy="150" r="136" pathLength="1"/><circle class="ring r1" cx="150" cy="150" r="146" pathLength="1"/><g class="orbit"><circle cx="150" cy="4" r="3.2"/></g></svg><div class="intro-badge"><img src="/assets/img/logo-circle.png" width="640" height="640" alt=""></div></div><i class="intro-tag"></i><span class="intro-bar"></span></div></div>
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header"><div class="wrap header-in">
 ${logo}

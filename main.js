@@ -1,4 +1,13 @@
 (function(){
+  // intro screen: minimum 2s, then fade out once the page has loaded (hard stop at 4.5s; click to skip)
+  var intro=document.getElementById('intro'),root=document.documentElement;
+  if(intro&&root.classList.contains('intro-on')){
+    var done=false,t0=Date.now();
+    var finish=function(){if(done)return;done=true;try{sessionStorage.setItem('fn-intro','1')}catch(e){}intro.classList.add('out');setTimeout(function(){root.classList.remove('intro-on')},600)};
+    var ready=function(){setTimeout(finish,Math.max(0,2000-(Date.now()-t0)))};
+    if(document.readyState==='complete')ready();else window.addEventListener('load',ready);
+    setTimeout(finish,4500);intro.addEventListener('click',finish);
+  }
   var btn=document.querySelector('.menu-btn'),nav=document.getElementById('nav');
   if(btn&&nav){
     btn.addEventListener('click',function(){var o=nav.classList.toggle('open');btn.setAttribute('aria-expanded',o)});

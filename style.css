@@ -157,3 +157,31 @@ form.f{display:grid;gap:18px}
 .subnav a:hover{border-color:var(--gold)}
 .subnav a[aria-current=page]{background:var(--navy);color:#fff;border-color:var(--navy)}
 @media(max-width:560px){.ev{grid-template-columns:1fr}.ev .d{display:flex;gap:8px;justify-content:flex-start;align-items:baseline;padding:8px 12px;width:max-content}}
+
+/* intro screen: shown once per browser session, never with reduced motion */
+.intro{display:none}
+html.intro-on .intro{display:flex;position:fixed;inset:0;z-index:1000;align-items:center;justify-content:center;cursor:pointer;
+  background:radial-gradient(circle at 50% 42%,#0E2A4F 0,var(--dark) 62%);transition:opacity .7s ease,visibility .7s,transform .7s ease}
+html.intro-on .intro::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:56px 56px;mask-image:radial-gradient(circle at 50% 45%,#000,transparent 70%)}
+html.intro-on .intro.out{opacity:0;visibility:hidden;transform:scale(1.04)}
+.intro-in{position:relative;display:flex;flex-direction:column;align-items:center;gap:30px;padding:0 20px;text-align:center}
+.intro-seal{position:relative;width:280px;height:280px;display:flex;align-items:center;justify-content:center}
+.intro-seal svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.intro-seal .ring{stroke-dasharray:1;stroke-dashoffset:1;stroke-linecap:round}
+.intro-seal .r1{stroke:var(--gold);stroke-width:1.6;animation:introDraw 1.5s .15s cubic-bezier(.6,.1,.2,1) forwards}
+.intro-seal .r2{stroke:rgba(255,255,255,.16);stroke-width:1;animation:introDraw 1.7s .3s ease forwards}
+.intro-seal .orbit{transform-origin:150px 150px;opacity:0;animation:introOrbit 1.9s .2s cubic-bezier(.5,.1,.2,1) forwards}
+.intro-seal .orbit circle{fill:var(--gold)}
+.intro-badge{width:222px;height:222px;border-radius:50%;background:none;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 0 0 5px rgba(214,166,58,.9),0 0 0 6px rgba(255,255,255,.35),0 18px 50px rgba(0,0,0,.45);opacity:0;transform:scale(.86);animation:introBadge .9s .35s cubic-bezier(.2,.8,.2,1) forwards}
+.intro-badge img{width:100%;height:100%;border-radius:50%;object-fit:contain;display:block}
+.intro-tag{font-style:normal;color:#D5DDEA;letter-spacing:.34em;font-size:.76rem;font-weight:700;text-transform:uppercase;opacity:0;transform:translateY(8px);animation:introIn .8s 1s ease forwards}
+.intro-tag::after{content:"One Vision, Many Ventures."}
+.intro-bar{display:block;width:120px;height:2px;background:rgba(255,255,255,.14);position:relative;overflow:hidden;margin-top:-8px}
+.intro-bar::after{content:"";position:absolute;inset:0;background:var(--gold);transform:translateX(-100%);animation:introBar 1.5s .5s ease forwards}
+@keyframes introDraw{to{stroke-dashoffset:0}}
+@keyframes introBadge{to{opacity:1;transform:none}}
+@keyframes introIn{to{opacity:1;transform:none}}
+@keyframes introBar{to{transform:none}}
+@keyframes introOrbit{0%{opacity:0;transform:rotate(-120deg)}15%{opacity:1}100%{opacity:1;transform:rotate(240deg)}}
+@media(max-width:420px){.intro-seal{width:240px;height:240px}.intro-badge{width:190px;height:190px}.intro-tag{letter-spacing:.24em;font-size:.7rem}}
