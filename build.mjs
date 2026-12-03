@@ -14,7 +14,7 @@ const E = (key, text, tag = 'span', attrs = '') => { DEFAULTS[key] = text; retur
 const PAGE_OF = {};
 const decode = t => t.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
 const hash = t => { let h = 5381; for (const c of t) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0; return h.toString(36); };
-function maskRegions(html, marker) {            // hide balanced elements (dynamic lists, forms) from auto-keying
+function maskRegions(html, marker, ch) {            // hide balanced elements (dynamic lists, forms) from auto-keying
   const saved = []; let out = '', i = 0;
   const re = new RegExp(marker, 'g'); let m;
   while ((m = re.exec(html))) {
@@ -23,13 +23,13 @@ function maskRegions(html, marker) {            // hide balanced elements (dynam
     const rt = new RegExp('<' + tag + '[\\s>]|</' + tag + '>', 'g'); rt.lastIndex = start + 1; let depth = 1, e;
     while (depth && (e = rt.exec(html))) depth += e[0][1] === '/' ? -1 : 1;
     const end = rt.lastIndex;
-    out += html.slice(i, start) + '\u0000' + saved.length + '\u0000'; saved.push(html.slice(start, end)); i = end; re.lastIndex = end;
+    out += html.slice(i, start) + ch + saved.length + ch; saved.push(html.slice(start, end)); i = end; re.lastIndex = end;
   }
   return { text: out + html.slice(i), saved };
 }
 function autoEdit(html, pageId) {
-  let { text, saved } = maskRegions(html, 'data-render="');
-  const m2 = maskRegions(text, 'class="form-box"'); text = m2.text; const saved2 = m2.saved;
+  let { text, saved } = maskRegions(html, 'data-render="', '\u0001');
+  const m2 = maskRegions(text, 'class="form-box"', '\u0002'); text = m2.text; const saved2 = m2.saved;
   const counts = {};
   const leaf = /<(h[1-4]|p|li|a|button|span|div|dt|dd|label|strong|em|b|small|th|td|summary)(\s[^>]*)?>([^<>]+)<\/\1>/g;
   const proc = (seg, scope) => seg.replace(leaf, (all, tag, attrs = '', inner) => {
@@ -43,7 +43,10 @@ function autoEdit(html, pageId) {
   text = text.replace(/<(header|footer)\b[\s\S]*?<\/\1>/g, r => proc(r, 'global'));
   const parts = text.split(/(<(?:header|footer)\b[\s\S]*?<\/(?:header|footer)>)/);
   text = parts.map(p => /^<(header|footer)\b/.test(p) ? p : proc(p, pageId)).join('');
-  text = text.replace(/\u0000(\d+)\u0000/g, (_, n) => saved2[n]).replace(/\u0000(\d+)\u0000/g, (_, n) => saved[n]);
+  text = text.replace(/\u0002(\d+)\u0002/g, (_, n) => saved2[n]).replace(/\u0001(\d+)\u0001/g, (_, n) => saved[n]);
+  // safety net: fail the build rather than publish a broken page
+  const cnt = (t, re) => (t.match(re) || []).length;
+  if (/[\u0001\u0002]/.test(text) || cnt(text, /data-render="/g) !== cnt(html, /data-render="/g) || cnt(text, /class="form-box"/g) !== cnt(html, /class="form-box"/g) || /undefined/.test(text) !== /undefined/.test(html)) throw new Error('autoEdit corrupted page: ' + pageId);
   // keys that already existed (E helper) still need a page label
   for (const k of [...html.matchAll(/data-edit="([^"]+)"/g)].map(x => x[1])) if (!PAGE_OF[k]) PAGE_OF[k] = pageId;
   return text;
