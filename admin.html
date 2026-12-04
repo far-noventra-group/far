@@ -31,7 +31,7 @@ body{background:var(--light)}
 </div>
 
 <div id="app" class="hidden">
-  <div class="bar"><div class="wrap"><strong>FAR Noventra Admin</strong><span><button class="btn sm" id="save">Save &amp; Publish</button> <button class="btn ghost sm" id="out">Log out</button></span></div></div>
+  <div class="bar"><div class="wrap"><strong>FAR Noventra Admin</strong><br><small id="who" style="opacity:.75;font-size:.7rem;word-break:break-all"></small><span><button class="btn sm" id="save">Save &amp; Publish</button> <button class="btn ghost sm" id="out">Log out</button></span></div></div>
   <div class="wrap">
     <div id="status" class="msg hidden" role="status"></div>
     <div class="tabs" id="tabs"></div>
@@ -62,6 +62,7 @@ if (!cfg.url || !cfg.anonKey) {
   // NOTE: Supabase must not be called inside this callback (it can deadlock), so loading is deferred.
   sb.auth.onAuthStateChange((_ev, session) => {
     const u = session && session.user;
+    if (u) $('#who').textContent = (u.email || '') + ' · UID: ' + u.id;
     $('#login').classList.toggle('hidden', !!u); $('#app').classList.toggle('hidden', !u);
     if (u && !started) {
       started = true;
@@ -233,8 +234,11 @@ if (!cfg.url || !cfg.anonKey) {
     if (err) { show(st, err, 'err'); st.scrollIntoView(); return; }
     const out = { texts: {}, ventures: data.ventures, news: data.news, areas: data.areas, events: data.events, projects: data.projects, achievements: data.achievements, contact: data.contact, social: (data.social || []).filter(s => s.label && s.url) };
     Object.keys(data.texts).forEach(k => { if (data.texts[k] !== data._defTexts[k]) out.texts[k] = data.texts[k]; });
+    const gu = await sb.auth.getUser();
+    if (gu.error || !gu.data || !gu.data.user) { show(st, 'Your login session is not valid (' + ((gu.error && gu.error.message) || 'no user') + '). Please log out, log in again, then save.', 'err'); st.scrollIntoView(); return; }
+    const uid = gu.data.user.id;
     const r = await sb.from('site_content').upsert({ id: 'main', json: out, updated_at: new Date().toISOString() });
-    if (r.error) show(st, 'Save failed: ' + (/row-level|policy|permission/i.test(r.error.message) ? 'this account is not allowed to publish (check the SQL policies and your admin UID).' : r.error.message), 'err');
+    if (r.error) show(st, 'Save failed. Supabase says: "' + r.error.message + '" (code ' + (r.error.code || r.status || '?') + '). Logged in as UID ' + uid + '. This UID must match the one in your SQL policies.', 'err');
     else show(st, 'Saved. The live site now shows your changes.', 'ok');
     st.scrollIntoView();
   };
